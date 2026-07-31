@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type FuelKey = "p91" | "p95" | "p98";
-type RangeKey = "3M" | "1Y" | "3Y" | "5Y" | "ALL";
+type RangeKey = "1Y" | "5Y" | "ALL";
+type Language = "en" | "ar";
 
 type PricePoint = {
   date: string;
@@ -151,47 +152,62 @@ const fuels: {
   key: FuelKey;
   number: string;
   name: string;
+  nameAr: string;
   color: string;
 }[] = [
-  { key: "p91", number: "91", name: "E-Plus", color: "#c84a36" },
-  { key: "p95", number: "95", name: "Special", color: "#2d766a" },
-  { key: "p98", number: "98", name: "Super", color: "#242424" },
+  {
+    key: "p91",
+    number: "91",
+    name: "E-Plus",
+    nameAr: "إي بلس",
+    color: "#131411",
+  },
+  {
+    key: "p95",
+    number: "95",
+    name: "Special",
+    nameAr: "خصوصي",
+    color: "#3157d5",
+  },
+  {
+    key: "p98",
+    number: "98",
+    name: "Super",
+    nameAr: "سوبر",
+    color: "#d84a32",
+  },
 ];
 
 const rangeMonths: Record<RangeKey, number> = {
-  "3M": 3,
   "1Y": 12,
-  "3Y": 36,
   "5Y": 60,
   ALL: Number.POSITIVE_INFINITY,
 };
 
-const rangeLabels: { value: RangeKey; label: string }[] = [
-  { value: "3M", label: "3M" },
-  { value: "1Y", label: "1Y" },
-  { value: "3Y", label: "3Y" },
-  { value: "5Y", label: "5Y" },
-  { value: "ALL", label: "All time" },
+const rangeLabels: { value: RangeKey; label: string; labelAr: string }[] = [
+  { value: "1Y", label: "1Y", labelAr: "سنة" },
+  { value: "5Y", label: "5Y", labelAr: "٥ سنوات" },
+  { value: "ALL", label: "All time", labelAr: "كل المدة" },
 ];
-
-const monthFormatter = new Intl.DateTimeFormat("en-AE", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-const shortFormatter = new Intl.DateTimeFormat("en-AE", {
-  month: "short",
-  year: "2-digit",
-  timeZone: "UTC",
-});
 
 function parseMonth(value: string) {
   return new Date(`${value}-01T00:00:00Z`);
 }
 
-function monthLabel(value: string) {
-  return monthFormatter.format(parseMonth(value));
+function monthLabel(value: string, language: Language) {
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-AE" : "en-AE", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parseMonth(value));
+}
+
+function shortMonthLabel(value: string, language: Language) {
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-AE" : "en-AE", {
+    month: "short",
+    year: "2-digit",
+    timeZone: "UTC",
+  }).format(parseMonth(value));
 }
 
 function buildSmoothPath(
@@ -241,6 +257,7 @@ function downloadHistory() {
 }
 
 export default function Home() {
+  const [language, setLanguage] = useState<Language>("en");
   const [range, setRange] = useState<RangeKey>("ALL");
   const [visible, setVisible] = useState<Record<FuelKey, boolean>>({
     p91: true,
@@ -254,11 +271,16 @@ export default function Home() {
   const [activeIndex, setActiveIndex] = useState(filtered.length - 1);
   const chartRef = useRef<SVGSVGElement>(null);
   const latest = prices.at(-1)!;
-  const previous = prices.at(-2)!;
+  const isArabic = language === "ar";
 
   useEffect(() => {
     setActiveIndex(filtered.length - 1);
   }, [filtered]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.documentElement.dir = isArabic ? "rtl" : "ltr";
+  }, [isArabic, language]);
 
   const active = filtered[Math.min(activeIndex, filtered.length - 1)];
   const width = 1200;
@@ -312,52 +334,178 @@ export default function Home() {
     });
   };
 
+  const copy = isArabic
+    ? {
+        navLabel: "التنقل الرئيسي",
+        brand: "مؤشر وقود الإمارات",
+        atlas: "أطلس الأسعار التاريخي · درهم/لتر",
+        eyebrow: "السجل الوطني · ٢٠١٥—٢٠٢٦ / ٠١",
+        body: "السجل الشهري الرسمي لأسعار إي بلس 91، خصوصي 95، وسوبر 98 في دولة الإمارات.",
+        swipe: "اسحب للاستكشاف",
+        current: "السعر الحالي",
+        vat: "شامل الضريبة",
+        perLitre: "درهم/لتر",
+        chartKicker: "المسار التاريخي / ٠٢",
+        rangeLabel: "اختر المدة التاريخية",
+        gradeLabel: "درجات الوقود",
+        drag: "اسحب أو مرّر عبر الرسم لقراءة أي شهر",
+        keyboard: "لوحة المفاتيح: ← → · Shift للتنقل ١٢ شهراً",
+        source: "المصدر / لجنة أسعار الوقود الإماراتية",
+        export: "تصدير CSV",
+        title: "عقدٌ من أسعار الوقود.",
+      }
+    : {
+        navLabel: "Primary navigation",
+        brand: "UAE Fuel Index",
+        atlas: "Historical price atlas · AED/L",
+        eyebrow: "01 / National price record · 2015—2026",
+        body: "Every official monthly price for E-Plus 91, Special 95 and Super 98—made tactile, comparable and quick to read.",
+        swipe: "Swipe to explore",
+        current: "Current price",
+        vat: "VAT included",
+        perLitre: "AED/L",
+        chartKicker: "02 / Price path",
+        rangeLabel: "Select historical range",
+        gradeLabel: "Fuel grades",
+        drag: "Drag or swipe across the plot to read any month",
+        keyboard: "Keyboard: ← → · Shift for 12 months",
+        source: "Source / UAE Fuel Price Committee",
+        export: "Export CSV",
+        title: "A decade at the pump.",
+      };
+
   return (
-    <main>
-      <nav className="topbar" aria-label="Primary navigation">
-        <a className="identity" href="#top" aria-label="UAE Fuel Index home">
-          <span className="identity-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
+    <main
+      className={`fuel-atlas ${isArabic ? "is-arabic" : ""}`}
+      dir={isArabic ? "rtl" : "ltr"}
+    >
+      <nav className="atlas-topbar" aria-label={copy.navLabel}>
+        <a
+          className="atlas-brand"
+          href="#top"
+          aria-label={copy.brand}
+          dir="ltr"
+        >
+          <span className="atlas-mark" aria-hidden="true">
+            AE
           </span>
-          <span>UAE Fuel Index</span>
+          <span>{isArabic ? "FUEL INDEX" : "UAE FUEL INDEX"}</span>
         </a>
-        <div className="topbar-meta">
-          <span>Monthly retail record</span>
-          <span className="live-dot">Updated Jul ’26</span>
-          <button className="icon-button" onClick={downloadHistory}>
-            <span>Export data</span>
-            <span aria-hidden="true">↗</span>
+        <p className="atlas-meta">{copy.atlas}</p>
+        <div
+          className={`language-control ${isArabic ? "arabic-active" : ""}`}
+          role="group"
+          aria-label="Language"
+          dir="ltr"
+        >
+          <span className="language-thumb" aria-hidden="true" />
+          <button
+            className={!isArabic ? "active" : ""}
+            onClick={() => setLanguage("en")}
+            aria-pressed={!isArabic}
+          >
+            EN
+          </button>
+          <button
+            className={`arabic-label ${isArabic ? "active" : ""}`}
+            onClick={() => setLanguage("ar")}
+            aria-pressed={isArabic}
+          >
+            العربية
           </button>
         </div>
       </nav>
 
-      <div id="top" className="page-shell">
-        <header className="hero">
-          <div className="hero-copy">
-            <p className="eyebrow">UNITED ARAB EMIRATES / AED PER LITRE</p>
-            <h1>
-              The price
-              <br />
-              at the pump.
-            </h1>
+      <div id="top" className="atlas-shell">
+        <header className="atlas-hero">
+          <div className="atlas-hero-copy">
+            <div>
+              <p className="atlas-kicker">{copy.eyebrow}</p>
+              <h1>
+                {isArabic ? (
+                  <>
+                    عقدٌ من أسعار
+                    <br />
+                    الوقود.
+                  </>
+                ) : (
+                  <>
+                    A decade at
+                    <br />
+                    the pump.
+                  </>
+                )}
+              </h1>
+            </div>
+            <div className="atlas-intro">
+              <p>{copy.body}</p>
+              <span>
+                {copy.swipe} <b aria-hidden="true">→</b>
+              </span>
+            </div>
           </div>
-          <div className="hero-note">
-            <span className="edition">01 / HISTORY</span>
-            <p>
-              A clear monthly record of the UAE’s three petrol grades—from
-              market deregulation in August 2015 to the latest published rate.
-            </p>
+
+          <div className="latest-panel">
+            <div className="latest-heading">
+              <span>{monthLabel(latest.date, language)}</span>
+              <span>{copy.vat}</span>
+            </div>
+            <div className="latest-list" role="group" aria-label={copy.gradeLabel}>
+              {fuels.map((fuel) => (
+                <button
+                  key={fuel.key}
+                  className={`latest-row ${
+                    visible[fuel.key] ? "" : "is-muted"
+                  }`}
+                  style={
+                    {
+                      "--fuel-color": fuel.color,
+                    } as React.CSSProperties
+                  }
+                  onClick={() => toggleFuel(fuel.key)}
+                  aria-pressed={visible[fuel.key]}
+                >
+                  <span className="latest-name">
+                    {isArabic ? fuel.nameAr : fuel.name}{" "}
+                    <b>{fuel.number}</b>
+                  </span>
+                  <strong>{latest[fuel.key].toFixed(2)}</strong>
+                  <small>{copy.perLitre}</small>
+                </button>
+              ))}
+            </div>
           </div>
         </header>
 
-        <section className="chart-card" aria-labelledby="history-title">
-          <div className="chart-header">
-            <div>
-              <p className="section-kicker">PRICE HISTORY</p>
-              <h2 id="history-title">Retail petrol price</h2>
+        <section className="atlas-chart" aria-labelledby="history-title">
+          <div className="chart-toolbar">
+            <h2 id="history-title">{copy.chartKicker}</h2>
+
+            <div
+              className="grade-legend"
+              role="group"
+              aria-label={copy.gradeLabel}
+            >
+              {fuels.map((fuel) => (
+                <button
+                  key={fuel.key}
+                  className={visible[fuel.key] ? "active" : ""}
+                  style={
+                    {
+                      "--fuel-color": fuel.color,
+                    } as React.CSSProperties
+                  }
+                  onClick={() => toggleFuel(fuel.key)}
+                  aria-pressed={visible[fuel.key]}
+                >
+                  <i aria-hidden="true" />
+                  <span>
+                    {isArabic ? fuel.nameAr : fuel.name} {fuel.number}
+                  </span>
+                </button>
+              ))}
             </div>
+
             <div
               className="range-control"
               style={
@@ -368,7 +516,8 @@ export default function Home() {
                 } as React.CSSProperties
               }
               role="group"
-              aria-label="Select historical range"
+              aria-label={copy.rangeLabel}
+              dir="ltr"
             >
               <span className="range-slider" aria-hidden="true" />
               {rangeLabels.map((item) => (
@@ -378,38 +527,15 @@ export default function Home() {
                   onClick={() => setRange(item.value)}
                   aria-pressed={range === item.value}
                 >
-                  {item.label}
+                  {isArabic ? item.labelAr : item.label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="fuel-filters" role="group" aria-label="Fuel grades">
-            {fuels.map((fuel) => (
-              <button
-                key={fuel.key}
-                className={visible[fuel.key] ? "fuel active" : "fuel"}
-                onClick={() => toggleFuel(fuel.key)}
-                aria-pressed={visible[fuel.key]}
-              >
-                <span
-                  className="fuel-line"
-                  style={{ backgroundColor: fuel.color }}
-                  aria-hidden="true"
-                />
-                <span className="fuel-number">{fuel.number}</span>
-                <span>{fuel.name}</span>
-              </button>
-            ))}
-            <p className="gesture-note">
-              <span aria-hidden="true">←</span> Drag or swipe the chart
-              <span aria-hidden="true">→</span>
-            </p>
-          </div>
-
-          <div className="chart-wrap">
-            <div className="reading" aria-live="polite">
-              <p>{monthLabel(active.date)}</p>
+          <div className="chart-plot">
+            <div className="reading-panel" aria-live="polite">
+              <p>{monthLabel(active.date, language)}</p>
               <div>
                 {fuels.map((fuel) => (
                   <span
@@ -417,7 +543,8 @@ export default function Home() {
                     className={!visible[fuel.key] ? "muted" : ""}
                   >
                     <i style={{ background: fuel.color }} />
-                    {fuel.number} <b>{active[fuel.key].toFixed(2)}</b>
+                    <em>{fuel.number}</em>{" "}
+                    <b>{active[fuel.key].toFixed(2)}</b>
                   </span>
                 ))}
               </div>
@@ -428,7 +555,7 @@ export default function Home() {
               className="price-chart"
               viewBox={`0 0 ${width} ${height}`}
               role="img"
-              aria-label={`${monthLabel(active.date)}. E-Plus 91 ${active.p91.toFixed(2)}, Special 95 ${active.p95.toFixed(2)}, Super 98 ${active.p98.toFixed(2)} AED per litre.`}
+              aria-label={`${monthLabel(active.date, language)}. ${active.p91.toFixed(2)}, ${active.p95.toFixed(2)}, ${active.p98.toFixed(2)} ${copy.perLitre}.`}
               tabIndex={0}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
@@ -445,12 +572,14 @@ export default function Home() {
               onKeyDown={(event) => {
                 if (event.key === "ArrowLeft") {
                   event.preventDefault();
-                  setActiveIndex((index) => Math.max(0, index - 1));
+                  const step = event.shiftKey ? 12 : 1;
+                  setActiveIndex((index) => Math.max(0, index - step));
                 }
                 if (event.key === "ArrowRight") {
                   event.preventDefault();
+                  const step = event.shiftKey ? 12 : 1;
                   setActiveIndex((index) =>
-                    Math.min(filtered.length - 1, index + 1),
+                    Math.min(filtered.length - 1, index + step),
                   );
                 }
                 if (event.key === "Home") setActiveIndex(0);
@@ -493,8 +622,8 @@ export default function Home() {
                             ? "end"
                             : "middle"
                       }
-                    >
-                      {shortFormatter.format(parseMonth(filtered[tick].date))}
+                      >
+                      {shortMonthLabel(filtered[tick].date, language)}
                     </text>
                   </g>
                 ))}
@@ -551,119 +680,28 @@ export default function Home() {
           </div>
 
           <div className="chart-footer">
-            <span>{filtered.length} monthly observations</span>
-            <span>National pump price · all seven emirates</span>
-          </div>
-        </section>
-
-        <section className="current-section" aria-labelledby="current-title">
-          <div className="section-heading">
-            <div>
-              <p className="section-kicker">LATEST RECORDED</p>
-              <h2 id="current-title">July 2026</h2>
+            <div className="swipe-instruction">
+              <i aria-hidden="true" />
+              <p>
+                {copy.drag}
+                <span>{copy.keyboard}</span>
+              </p>
             </div>
-            <p>Effective nationwide · price per litre</p>
-          </div>
-          <div className="price-grid">
-            {fuels.map((fuel, index) => {
-              const change = latest[fuel.key] - previous[fuel.key];
-              return (
-                <article className="price-card" key={fuel.key}>
-                  <div className="octane">
-                    <span>{fuel.name}</span>
-                    <b>{fuel.number}</b>
-                  </div>
-                  <div className="current-price">
-                    <span>AED</span>
-                    <strong>{latest[fuel.key].toFixed(2)}</strong>
-                    <small>/ L</small>
-                  </div>
-                  <div className="price-change">
-                    <span className="down">↓ {Math.abs(change).toFixed(2)}</span>
-                    <span>from June</span>
-                  </div>
-                  <span
-                    className="card-rule"
-                    style={{ backgroundColor: fuel.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="card-index">0{index + 1}</span>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="moments" aria-labelledby="moments-title">
-          <div className="section-heading">
-            <div>
-              <p className="section-kicker">THE LONG VIEW</p>
-              <h2 id="moments-title">Three moments in the record</h2>
+            <div className="chart-actions">
+              <a
+                href="https://www.moei.gov.ae/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {copy.source}
+              </a>
+              <button onClick={downloadHistory}>
+                {copy.export} <span aria-hidden="true">↗</span>
+              </button>
             </div>
-            <p>Context behind the curve</p>
-          </div>
-          <div className="moment-grid">
-            <article>
-              <span className="moment-year">2015</span>
-              <div>
-                <h3>Prices meet the market</h3>
-                <p>
-                  Monthly fuel pricing begins in August, replacing the previous
-                  fixed subsidy structure.
-                </p>
-              </div>
-              <span className="moment-tag">DEREGULATION</span>
-            </article>
-            <article>
-              <span className="moment-year">2020</span>
-              <div>
-                <h3>Nine months held still</h3>
-                <p>
-                  Prices settle at AED 1.72–1.91 per litre through the sharp
-                  pandemic contraction.
-                </p>
-              </div>
-              <span className="moment-tag">PRICE HOLD</span>
-            </article>
-            <article className="peak">
-              <span className="moment-year">2022</span>
-              <div>
-                <h3>The all-time peak</h3>
-                <p>
-                  Super 98 reaches AED 4.63 per litre in July—the highest point
-                  in the modern monthly record.
-                </p>
-              </div>
-              <span className="moment-tag">JULY / 4.63</span>
-            </article>
           </div>
         </section>
       </div>
-
-      <footer>
-        <div className="footer-identity">
-          <span className="identity-mark light" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          <p>UAE Fuel Index</p>
-        </div>
-        <p className="source-note">
-          Historical series compiled from UAE Fuel Price Committee monthly
-          announcements and published national records. AED per litre.
-        </p>
-        <div className="footer-links">
-          <a
-            href="https://www.moei.gov.ae/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Ministry source ↗
-          </a>
-          <button onClick={downloadHistory}>Download CSV ↓</button>
-        </div>
-      </footer>
     </main>
   );
 }
