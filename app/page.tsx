@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type FuelKey = "p91" | "p95" | "p98";
@@ -522,14 +521,13 @@ function TrackerView({ language }: { language: Language }) {
             <span className="fuel-beacon" aria-hidden="true">
               <i />
             </span>
-            <Image
+            {/* The car cutouts are already optimized local assets. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               key={vehicle.key}
               className="moving-vehicle"
               src={vehicle.image}
               alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-              width={1800}
-              height={1000}
-              unoptimized
             />
           </div>
         </div>
