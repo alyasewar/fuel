@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type FuelKey = "p91" | "p95" | "p98";
 type RangeKey = "1Y" | "5Y" | "ALL";
 type Language = "en" | "ar";
 type ViewMode = "atlas" | "tracker";
+type VehicleKey = "ls430" | "altima" | "patrol";
 
 type PricePoint = {
   date: string;
@@ -179,6 +181,52 @@ const fuels: {
   },
 ];
 
+const vehicles: {
+  key: VehicleKey;
+  make: string;
+  model: string;
+  year: string;
+  detail: string;
+  detailAr: string;
+  tankLitres: number;
+  fuelKey: FuelKey;
+  image: string;
+}[] = [
+  {
+    key: "ls430",
+    make: "Lexus",
+    model: "LS 430",
+    year: "2004",
+    detail: "V8 · Silver",
+    detailAr: "V8 · فضي",
+    tankLitres: 84,
+    fuelKey: "p98",
+    image: "/vehicles/lexus-ls430.png",
+  },
+  {
+    key: "altima",
+    make: "Nissan",
+    model: "Altima SV",
+    year: "2017",
+    detail: "2.5 · Silver",
+    detailAr: "2.5 · فضي",
+    tankLitres: 68,
+    fuelKey: "p91",
+    image: "/vehicles/nissan-altima.png",
+  },
+  {
+    key: "patrol",
+    make: "Nissan",
+    model: "Patrol Y62",
+    year: "2015",
+    detail: "V8 · Gold",
+    detailAr: "V8 · ذهبي",
+    tankLitres: 140,
+    fuelKey: "p95",
+    image: "/vehicles/nissan-patrol.png",
+  },
+];
+
 const rangeMonths: Record<RangeKey, number> = {
   "1Y": 12,
   "5Y": 60,
@@ -257,14 +305,54 @@ function downloadHistory() {
   URL.revokeObjectURL(url);
 }
 
+function FuelTrackerLogo({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className={`fuel-logo ${compact ? "compact" : ""}`}>
+      <svg
+        className="fuel-logo-mark"
+        viewBox="0 0 64 72"
+        role="img"
+        aria-label="Fuel Tracker"
+      >
+        <path
+          d="M32 3C23 17 11 31 11 45c0 14 9.4 24 21 24s21-10 21-24C53 31 41 17 32 3Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M17 53c4.2 7.2 13 10.4 21 7.8"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M7 67 27 47"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <circle cx="31" cy="43" r="9" fill="var(--color-canvas)" stroke="currentColor" strokeWidth="3" />
+        <circle cx="31" cy="43" r="5" fill="var(--color-active)" />
+      </svg>
+      <span className="fuel-logo-type">Fuel Tracker</span>
+    </span>
+  );
+}
+
 function TrackerView({ language }: { language: Language }) {
-  const [fuelKey, setFuelKey] = useState<FuelKey>("p95");
-  const [tankLitres, setTankLitres] = useState(55);
+  const [vehicleKey, setVehicleKey] = useState<VehicleKey>("ls430");
+  const [fuelKey, setFuelKey] = useState<FuelKey>("p98");
+  const [tankLitres, setTankLitres] = useState(84);
   const [targetCost, setTargetCost] = useState(165);
   const [saved, setSaved] = useState(false);
   const isArabic = language === "ar";
   const latest = prices.at(-1)!;
   const previous = prices.at(-2)!;
+  const vehicle = vehicles.find((item) => item.key === vehicleKey)!;
   const fuel = fuels.find((item) => item.key === fuelKey)!;
   const currentCost = latest[fuelKey] * tankLitres;
   const previousCost = previous[fuelKey] * tankLitres;
@@ -287,11 +375,18 @@ function TrackerView({ language }: { language: Language }) {
     if (!stored) return;
     try {
       const value = JSON.parse(stored) as {
+        vehicleKey?: VehicleKey;
         fuelKey?: FuelKey;
         tankLitres?: number;
         targetCost?: number;
       };
       const frame = window.requestAnimationFrame(() => {
+        if (
+          value.vehicleKey &&
+          vehicles.some((item) => item.key === value.vehicleKey)
+        ) {
+          setVehicleKey(value.vehicleKey);
+        }
         if (value.fuelKey && fuels.some((item) => item.key === value.fuelKey)) {
           setFuelKey(value.fuelKey);
         }
@@ -311,10 +406,17 @@ function TrackerView({ language }: { language: Language }) {
   const saveTracker = () => {
     window.localStorage.setItem(
       "uae-fuel-tracker",
-      JSON.stringify({ fuelKey, tankLitres, targetCost }),
+      JSON.stringify({ vehicleKey, fuelKey, tankLitres, targetCost }),
     );
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);
+  };
+
+  const chooseVehicle = (nextVehicle: (typeof vehicles)[number]) => {
+    setVehicleKey(nextVehicle.key);
+    setTankLitres(nextVehicle.tankLitres);
+    setFuelKey(nextVehicle.fuelKey);
+    setSaved(false);
   };
 
   const trackerCopy = isArabic
@@ -324,6 +426,9 @@ function TrackerView({ language }: { language: Language }) {
         intro:
           "اختر الوقود وحجم الخزان مرة واحدة. يحوّل المتتبع كل تحديث شهري إلى قرار شخصي.",
         live: "إشارة السعر مباشرة",
+        vehicle: "اختر سيارتك",
+        factoryTank: "سعة المصنع",
+        preferred: "الوقود المقترح",
         grade: "نوع الوقود",
         tank: "حجم الخزان",
         target: "الهدف",
@@ -349,6 +454,9 @@ function TrackerView({ language }: { language: Language }) {
         intro:
           "Set your fuel and tank once. The tracker turns every UAE price update into a personal decision.",
         live: "Price signal is live",
+        vehicle: "Choose your car",
+        factoryTank: "Factory tank",
+        preferred: "Suggested grade",
         grade: "Fuel grade",
         tank: "Tank size",
         target: "Target",
@@ -398,6 +506,50 @@ function TrackerView({ language }: { language: Language }) {
         </div>
       </header>
 
+      <section className="vehicle-selector" aria-label={trackerCopy.vehicle}>
+        <div className="vehicle-stage">
+          <div className="vehicle-stage-meta">
+            <span>{trackerCopy.vehicle}</span>
+            <strong>
+              {vehicle.year} {vehicle.make} {vehicle.model}
+            </strong>
+            <small>
+              {isArabic ? vehicle.detailAr : vehicle.detail} · {trackerCopy.factoryTank} {vehicle.tankLitres} L
+            </small>
+          </div>
+          <div className="road-scene" aria-live="polite">
+            <span className="road-dashes" aria-hidden="true" />
+            <span className="fuel-beacon" aria-hidden="true">
+              <i />
+            </span>
+            <Image
+              key={vehicle.key}
+              className="moving-vehicle"
+              src={vehicle.image}
+              alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+              width={1800}
+              height={1000}
+              unoptimized
+            />
+          </div>
+        </div>
+        <div className="vehicle-list" role="list">
+          {vehicles.map((item, index) => (
+            <button
+              key={item.key}
+              className={vehicleKey === item.key ? "active" : ""}
+              onClick={() => chooseVehicle(item)}
+              aria-pressed={vehicleKey === item.key}
+            >
+              <span>0{index + 1}</span>
+              <strong>{item.model}</strong>
+              <small>{item.year} · {isArabic ? item.detailAr : item.detail}</small>
+              <b aria-hidden="true">↗</b>
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="tracker-controls" aria-label={trackerCopy.grade}>
         <div className="tracker-grade-control">
           <span>{trackerCopy.grade}</span>
@@ -429,7 +581,7 @@ function TrackerView({ language }: { language: Language }) {
           <input
             type="range"
             min="30"
-            max="120"
+            max="160"
             step="1"
             value={tankLitres}
             onChange={(event) => setTankLitres(Number(event.target.value))}
@@ -673,10 +825,7 @@ export default function Home() {
           aria-label={copy.brand}
           dir="ltr"
         >
-          <span className="atlas-mark" aria-hidden="true">
-            UAE
-          </span>
-          <span>{isArabic ? "مؤشر الوقود" : "Fuel Index"}</span>
+          <FuelTrackerLogo compact />
         </a>
         <div
           className={`mode-control ${viewMode === "tracker" ? "tracker-active" : ""}`}
