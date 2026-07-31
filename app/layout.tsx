@@ -12,9 +12,9 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("x-forwarded-proto") ||
     (host.startsWith("localhost") ? "http" : "https");
   const origin = `${protocol}://${host}`;
-  const title = "UAE Fuel Index — Petrol prices since 2015";
+  const title = "UAE Fuel Index — Price atlas & tank tracker";
   const description =
-    "Explore the monthly history of E-Plus 91, Special 95, and Super 98 petrol prices across the UAE.";
+    "Explore UAE petrol prices since 2015 and turn each monthly update into a personal full-tank cost and fill signal.";
 
   return {
     title,

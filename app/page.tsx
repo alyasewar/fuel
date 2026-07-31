@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 type FuelKey = "p91" | "p95" | "p98";
 type RangeKey = "1Y" | "5Y" | "ALL";
 type Language = "en" | "ar";
+type ViewMode = "atlas" | "tracker";
 
 type PricePoint = {
   date: string;
@@ -256,8 +257,271 @@ function downloadHistory() {
   URL.revokeObjectURL(url);
 }
 
+function TrackerView({ language }: { language: Language }) {
+  const [fuelKey, setFuelKey] = useState<FuelKey>("p95");
+  const [tankLitres, setTankLitres] = useState(55);
+  const [targetCost, setTargetCost] = useState(165);
+  const [saved, setSaved] = useState(false);
+  const isArabic = language === "ar";
+  const latest = prices.at(-1)!;
+  const previous = prices.at(-2)!;
+  const fuel = fuels.find((item) => item.key === fuelKey)!;
+  const currentCost = latest[fuelKey] * tankLitres;
+  const previousCost = previous[fuelKey] * tankLitres;
+  const monthlyDelta = currentCost - previousCost;
+  const targetDelta = currentCost - targetCost;
+  const monthPercent = (monthlyDelta / previousCost) * 100;
+  const signal =
+    currentCost <= targetCost
+      ? "fill"
+      : monthlyDelta < 0
+        ? "wait"
+        : "soon";
+  const signalFill = Math.max(
+    58,
+    Math.min(88, (targetCost / Math.max(currentCost, 1)) * 82),
+  );
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem("uae-fuel-tracker");
+    if (!stored) return;
+    try {
+      const value = JSON.parse(stored) as {
+        fuelKey?: FuelKey;
+        tankLitres?: number;
+        targetCost?: number;
+      };
+      const frame = window.requestAnimationFrame(() => {
+        if (value.fuelKey && fuels.some((item) => item.key === value.fuelKey)) {
+          setFuelKey(value.fuelKey);
+        }
+        if (typeof value.tankLitres === "number") {
+          setTankLitres(value.tankLitres);
+        }
+        if (typeof value.targetCost === "number") {
+          setTargetCost(value.targetCost);
+        }
+      });
+      return () => window.cancelAnimationFrame(frame);
+    } catch {
+      // Ignore malformed local preferences and keep the useful defaults.
+    }
+  }, []);
+
+  const saveTracker = () => {
+    window.localStorage.setItem(
+      "uae-fuel-tracker",
+      JSON.stringify({ fuelKey, tankLitres, targetCost }),
+    );
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1800);
+  };
+
+  const trackerCopy = isArabic
+    ? {
+        kicker: "٠٢ / حاسبة التعبئة الشخصية",
+        title: "اعرف التكلفة قبل المضخة.",
+        intro:
+          "اختر الوقود وحجم الخزان مرة واحدة. يحوّل المتتبع كل تحديث شهري إلى قرار شخصي.",
+        live: "إشارة السعر مباشرة",
+        grade: "نوع الوقود",
+        tank: "حجم الخزان",
+        target: "الهدف",
+        current: "تكلفة الخزان الآن",
+        fullTank: "خزان ممتلئ اليوم",
+        below: "أقل من هدفك المحفوظ",
+        above: "أعلى من هدفك المحفوظ",
+        signal: "إشارة التعبئة",
+        versus: "مقارنة بالشهر الماضي",
+        fill: "عبّئ الآن",
+        wait: "انتظر إن استطعت",
+        soon: "عبّئ قريباً",
+        fillNote: "سعرك المستهدف أصبح في المتناول.",
+        waitNote: "السعر ينخفض، لكنه ما زال أعلى من هدفك.",
+        soonNote: "السعر يرتفع؛ التعبئة المبكرة قد تكون أوفر.",
+        save: "احفظ المتتبع",
+        saved: "تم الحفظ",
+        next: "التحديث القادم / ٠١ أغسطس ٢٠٢٦",
+      }
+    : {
+        kicker: "02 / Personal fill-up calculator",
+        title: "Know the cost before the pump.",
+        intro:
+          "Set your fuel and tank once. The tracker turns every UAE price update into a personal decision.",
+        live: "Price signal is live",
+        grade: "Fuel grade",
+        tank: "Tank size",
+        target: "Target",
+        current: "Current full tank",
+        fullTank: "A full tank today",
+        below: "below your saved target",
+        above: "over your saved target",
+        signal: "Fill signal",
+        versus: "vs. last month",
+        fill: "Fill now",
+        wait: "Wait if you can",
+        soon: "Fill soon",
+        fillNote: "Your target is already within reach.",
+        waitNote: "Prices are falling, but your target is not here yet.",
+        soonNote: "Prices are moving up; filling earlier may cost less.",
+        save: "Save tracker",
+        saved: "Tracker saved",
+        next: "Next check / 01 Aug 2026",
+      };
+
+  const recommendation =
+    signal === "fill"
+      ? trackerCopy.fill
+      : signal === "wait"
+        ? trackerCopy.wait
+        : trackerCopy.soon;
+  const recommendationNote =
+    signal === "fill"
+      ? trackerCopy.fillNote
+      : signal === "wait"
+        ? trackerCopy.waitNote
+        : trackerCopy.soonNote;
+
+  return (
+    <div className="tracker-shell view-enter">
+      <header className="tracker-hero">
+        <div className="tracker-hero-title">
+          <p className="tracker-kicker">{trackerCopy.kicker}</p>
+          <h1>{trackerCopy.title}</h1>
+        </div>
+        <div className="tracker-intro">
+          <p>{trackerCopy.intro}</p>
+          <span>
+            <i aria-hidden="true" />
+            {trackerCopy.live}
+          </span>
+        </div>
+      </header>
+
+      <section className="tracker-controls" aria-label={trackerCopy.grade}>
+        <div className="tracker-grade-control">
+          <span>{trackerCopy.grade}</span>
+          <div role="group" aria-label={trackerCopy.grade}>
+            {fuels.map((item) => (
+              <button
+                key={item.key}
+                className={fuelKey === item.key ? "active" : ""}
+                style={
+                  {
+                    "--fuel-color": item.color,
+                  } as React.CSSProperties
+                }
+                onClick={() => setFuelKey(item.key)}
+                aria-pressed={fuelKey === item.key}
+              >
+                {item.number}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label className="tank-control">
+          <span>{trackerCopy.tank}</span>
+          <div>
+            <strong>{tankLitres} L</strong>
+            <small>{isArabic ? "اسحب" : "DRAG"} ↔</small>
+          </div>
+          <input
+            type="range"
+            min="30"
+            max="120"
+            step="1"
+            value={tankLitres}
+            onChange={(event) => setTankLitres(Number(event.target.value))}
+          />
+        </label>
+
+        <label className="target-control">
+          <span>{trackerCopy.target}</span>
+          <div>
+            <small>AED</small>
+            <input
+              type="number"
+              min="30"
+              max="600"
+              value={targetCost}
+              onChange={(event) => setTargetCost(Number(event.target.value))}
+            />
+          </div>
+        </label>
+      </section>
+
+      <section className="tracker-result">
+        <div className="cost-panel">
+          <div className="result-heading">
+            <span>
+              {trackerCopy.current} /{" "}
+              {isArabic ? fuel.nameAr : fuel.name} {fuel.number}
+            </span>
+            <span>
+              {tankLitres} L × AED {latest[fuelKey].toFixed(2)}
+            </span>
+          </div>
+          <div className="current-cost" key={`${fuelKey}-${tankLitres}`}>
+            <small>AED</small>
+            <strong>{currentCost.toFixed(2)}</strong>
+          </div>
+          <div
+            className={`target-delta ${targetDelta <= 0 ? "under" : "over"}`}
+          >
+            <strong>
+              {targetDelta <= 0 ? "↓" : "↑"} AED{" "}
+              {Math.abs(targetDelta).toFixed(2)}
+            </strong>
+            <span>
+              {targetDelta <= 0 ? trackerCopy.below : trackerCopy.above}
+            </span>
+          </div>
+        </div>
+
+        <div className="signal-panel">
+          <div className="result-heading">
+            <span>{trackerCopy.signal}</span>
+            <span>
+              {trackerCopy.versus} {monthPercent > 0 ? "+" : ""}
+              {monthPercent.toFixed(1)}%
+            </span>
+          </div>
+          <div className="signal-core">
+            <div className="signal-rail">
+              <div
+                className={`signal-fill signal-${signal}`}
+                style={{ width: `${signalFill}%` }}
+              >
+                <span>{recommendation}</span>
+              </div>
+              <div className="signal-reserve" aria-hidden="true" />
+            </div>
+            <div className="signal-note">
+              <p>{recommendationNote}</p>
+              <small>
+                {isArabic
+                  ? "تتحدّث الإشارة مع كل إصدار شهري للأسعار."
+                  : "Signal updates with every UAE monthly price release."}
+              </small>
+            </div>
+          </div>
+          <div className="signal-actions">
+            <span>{trackerCopy.next}</span>
+            <button onClick={saveTracker} className={saved ? "saved" : ""}>
+              {saved ? trackerCopy.saved : trackerCopy.save}{" "}
+              <b aria-hidden="true">{saved ? "✓" : "↗"}</b>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default function Home() {
   const [language, setLanguage] = useState<Language>("en");
+  const [viewMode, setViewMode] = useState<ViewMode>("tracker");
   const [range, setRange] = useState<RangeKey>("ALL");
   const [activeFuel, setActiveFuel] = useState<FuelKey>("p95");
   const [isInspecting, setIsInspecting] = useState(false);
@@ -276,8 +540,11 @@ export default function Home() {
   const isArabic = language === "ar";
 
   useEffect(() => {
-    setActiveIndex(filtered.length - 1);
-    setIsInspecting(false);
+    const frame = window.requestAnimationFrame(() => {
+      setActiveIndex(filtered.length - 1);
+      setIsInspecting(false);
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [filtered]);
 
   useEffect(() => {
@@ -407,11 +674,30 @@ export default function Home() {
           dir="ltr"
         >
           <span className="atlas-mark" aria-hidden="true">
-            AE
+            UAE
           </span>
-          <span>{isArabic ? "FUEL INDEX" : "UAE FUEL INDEX"}</span>
+          <span>{isArabic ? "مؤشر الوقود" : "Fuel Index"}</span>
         </a>
-        <p className="atlas-meta">{copy.atlas}</p>
+        <div
+          className={`mode-control ${viewMode === "tracker" ? "tracker-active" : ""}`}
+          role="group"
+          aria-label={isArabic ? "اختر العرض" : "Choose view"}
+          dir="ltr"
+        >
+          <span className="mode-thumb" aria-hidden="true" />
+          <button
+            onClick={() => setViewMode("atlas")}
+            aria-pressed={viewMode === "atlas"}
+          >
+            {isArabic ? "أطلس الأسعار" : "Price atlas"}
+          </button>
+          <button
+            onClick={() => setViewMode("tracker")}
+            aria-pressed={viewMode === "tracker"}
+          >
+            {isArabic ? "متتبع الخزان" : "Tank tracker"}
+          </button>
+        </div>
         <div
           className={`language-control ${isArabic ? "arabic-active" : ""}`}
           role="group"
@@ -436,7 +722,10 @@ export default function Home() {
         </div>
       </nav>
 
-      <div id="top" className="atlas-shell">
+      {viewMode === "tracker" ? (
+        <TrackerView language={language} />
+      ) : (
+      <div id="top" className="atlas-shell view-enter">
         <header className="atlas-hero">
           <div className="atlas-hero-copy">
             <div>
@@ -752,6 +1041,7 @@ export default function Home() {
           </div>
         </section>
       </div>
+      )}
     </main>
   );
 }
