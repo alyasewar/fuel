@@ -21,6 +21,16 @@
 }
 
 @font-face {
+  font-family: "PP Talisman";
+  src:
+    local("PP Talisman Compressed Medium"),
+    url("/fonts/PPTalisman-Compressed-Medium.otf") format("opentype");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "Maple Mono";
   src:
     local("Maple Mono"),
@@ -49,7 +59,8 @@
   --color-grade-98: #d84a32;
   --color-active: #f2df27;
   --color-muted: #686963;
-  --font-display: "Manchette Fine", "Times New Roman", serif;
+  --font-display: "PP Talisman", "Arial Narrow", sans-serif;
+  --font-editorial: "Manchette Fine", "Times New Roman", serif;
   --font-sans: "Acid Grotesk", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "Maple Mono", "SFMono-Regular", Consolas, monospace;
   --font-arabic: "Graphik Arabic", "Noto Sans Arabic", Arial, sans-serif;
@@ -228,10 +239,11 @@ a {
 .atlas-hero h1 {
   margin: 18px 0 0;
   font-family: var(--font-display);
-  font-size: 96px;
-  font-weight: 400;
-  letter-spacing: -0.035em;
-  line-height: 80px;
+  font-size: 122px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 82px;
+  text-transform: uppercase;
 }
 
 .atlas-intro {
@@ -244,7 +256,8 @@ a {
 .atlas-intro p {
   max-width: 520px;
   margin: 0;
-  font-size: 16px;
+  font-family: var(--font-editorial);
+  font-size: 18px;
   line-height: 22px;
 }
 
@@ -424,68 +437,116 @@ a {
   border-bottom: 1px solid var(--color-rule);
 }
 
-.reading-panel {
+.point-tooltip {
+  --fuel-color: var(--color-grade-95);
   position: absolute;
-  z-index: 5;
-  top: 14px;
-  left: 72px;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  border: 1px solid var(--color-rule);
-  background: rgb(255 255 255 / 92%);
-  padding: 8px 10px;
+  z-index: 8;
+  top: var(--tooltip-y);
+  left: var(--tooltip-x);
+  min-width: 190px;
+  border: 1px solid var(--color-ink);
+  background: var(--color-canvas);
+  padding: 10px 12px 11px;
+  opacity: 0;
   pointer-events: none;
+  transform: translate(14px, -50%) scale(0.94);
+  transform-origin: left center;
+  transition:
+    top 170ms var(--ease-out),
+    left 170ms var(--ease-out),
+    opacity 160ms ease,
+    transform 260ms var(--ease-out);
 }
 
-.is-arabic .reading-panel {
-  right: 72px;
+.point-tooltip::before {
+  position: absolute;
+  top: calc(50% - 5px);
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-bottom: 1px solid var(--color-ink);
+  border-left: 1px solid var(--color-ink);
+  background: var(--color-canvas);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.point-tooltip.is-visible {
+  opacity: 1;
+  transform: translate(14px, -50%) scale(1);
+}
+
+.point-tooltip.flip {
+  transform: translate(calc(-100% - 14px), -50%) scale(0.94);
+  transform-origin: right center;
+}
+
+.point-tooltip.flip.is-visible {
+  transform: translate(calc(-100% - 14px), -50%) scale(1);
+}
+
+.point-tooltip.flip::before {
+  right: -6px;
   left: auto;
+  border: 0;
+  border-top: 1px solid var(--color-ink);
+  border-right: 1px solid var(--color-ink);
 }
 
-.reading-panel p {
-  min-width: 112px;
-  margin: 0;
+.point-tooltip p {
+  margin: 0 0 7px;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.is-arabic .point-tooltip p {
+  font-family: var(--font-arabic);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.point-tooltip > div {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.point-tooltip i {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--fuel-color);
+  align-self: center;
+}
+
+.point-tooltip span {
+  flex: 1;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
-.is-arabic .reading-panel p {
+.is-arabic .point-tooltip span {
   font-family: var(--font-arabic);
 }
 
-.reading-panel > div {
-  display: flex;
-  gap: 14px;
-}
-
-.reading-panel span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.point-tooltip strong {
+  color: var(--fuel-color);
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-style: normal;
-  transition: opacity 200ms ease;
-}
-
-.reading-panel span.muted {
-  opacity: 0.2;
-}
-
-.reading-panel i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-
-.reading-panel em {
-  color: var(--color-muted);
-  font-style: normal;
-}
-
-.reading-panel b {
+  font-size: 22px;
   font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.point-tooltip small {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  text-transform: uppercase;
 }
 
 .price-chart {
@@ -523,7 +584,18 @@ a {
   stroke-linejoin: round;
   stroke-width: 2.6;
   vector-effect: non-scaling-stroke;
-  transition: opacity 300ms ease;
+  transition:
+    opacity 300ms ease,
+    stroke-width 220ms ease;
+}
+
+.series-selected {
+  opacity: 1;
+  stroke-width: 3.5;
+}
+
+.series-dimmed {
+  opacity: 0.32;
 }
 
 .series-hidden {
@@ -547,19 +619,28 @@ a {
 }
 
 .active-guide line {
+  opacity: 0;
   stroke: var(--color-ink);
   stroke-dasharray: 4 5;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
   transition:
     x1 170ms var(--ease-out),
-    x2 170ms var(--ease-out);
+    x2 170ms var(--ease-out),
+    opacity 160ms ease;
 }
 
 .active-guide circle {
+  opacity: 0;
   transition:
     cx 170ms var(--ease-out),
-    cy 170ms var(--ease-out);
+    cy 170ms var(--ease-out),
+    opacity 160ms ease;
+}
+
+.active-guide.is-visible line,
+.active-guide.is-visible circle {
+  opacity: 1;
 }
 
 .point-halo {
@@ -679,8 +760,8 @@ a {
   }
 
   .atlas-hero h1 {
-    font-size: 76px;
-    line-height: 68px;
+    font-size: 104px;
+    line-height: 72px;
   }
 
   .atlas-hero-copy {
@@ -770,8 +851,8 @@ a {
 
   .atlas-hero h1 {
     margin-top: 12px;
-    font-size: 58px;
-    letter-spacing: -0.03em;
+    font-size: 74px;
+    letter-spacing: -0.015em;
     line-height: 52px;
   }
 
@@ -888,35 +969,35 @@ a {
     height: 276px;
   }
 
-  .reading-panel {
-    top: 8px;
-    right: 8px;
-    left: auto;
-    display: block;
-    border: 0;
-    background: rgb(255 255 255 / 86%);
-    padding: 5px 6px;
-    text-align: end;
+  .point-tooltip {
+    min-width: 142px;
+    padding: 7px 8px 8px;
   }
 
-  .reading-panel p {
-    min-width: 0;
-    margin-bottom: 3px;
-    font-size: 9px;
-  }
-
-  .reading-panel > div {
-    gap: 7px;
-  }
-
-  .reading-panel span {
-    gap: 3px;
+  .point-tooltip p {
+    margin-bottom: 5px;
     font-size: 8px;
   }
 
-  .reading-panel i {
-    width: 4px;
-    height: 4px;
+  .point-tooltip > div {
+    gap: 5px;
+  }
+
+  .point-tooltip i {
+    width: 5px;
+    height: 5px;
+  }
+
+  .point-tooltip span {
+    font-size: 9px;
+  }
+
+  .point-tooltip strong {
+    font-size: 17px;
+  }
+
+  .point-tooltip small {
+    display: none;
   }
 
   .price-chart {

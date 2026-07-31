@@ -259,6 +259,8 @@ function downloadHistory() {
 export default function Home() {
   const [language, setLanguage] = useState<Language>("en");
   const [range, setRange] = useState<RangeKey>("ALL");
+  const [activeFuel, setActiveFuel] = useState<FuelKey>("p95");
+  const [isInspecting, setIsInspecting] = useState(false);
   const [visible, setVisible] = useState<Record<FuelKey, boolean>>({
     p91: true,
     p95: true,
@@ -275,6 +277,7 @@ export default function Home() {
 
   useEffect(() => {
     setActiveIndex(filtered.length - 1);
+    setIsInspecting(false);
   }, [filtered]);
 
   useEffect(() => {
@@ -306,6 +309,9 @@ export default function Home() {
   const yFor = (value: number) =>
     inset.top + ((high - value) / spread) * plotHeight;
   const activeX = xFor(Math.min(activeIndex, filtered.length - 1));
+  const activeY = yFor(active[activeFuel]);
+  const activeFuelMeta = fuels.find((fuel) => fuel.key === activeFuel)!;
+  const tooltipFlips = activeX > width * 0.76;
   const yTicks = Array.from({ length: 5 }, (_, index) =>
     Number((high - (spread * index) / 4).toFixed(2)),
   );
@@ -313,17 +319,31 @@ export default function Home() {
     Math.round(((filtered.length - 1) * index) / 4),
   );
 
-  const moveActiveFromPointer = (clientX: number) => {
+  const moveActiveFromPointer = (clientX: number, clientY?: number) => {
     const bounds = chartRef.current?.getBoundingClientRect();
     if (!bounds) return;
     const local = ((clientX - bounds.left) / bounds.width) * width;
     const ratio = (local - inset.left) / plotWidth;
-    setActiveIndex(
-      Math.max(
-        0,
-        Math.min(filtered.length - 1, Math.round(ratio * (filtered.length - 1))),
-      ),
+    const nextIndex = Math.max(
+      0,
+      Math.min(filtered.length - 1, Math.round(ratio * (filtered.length - 1))),
     );
+    setActiveIndex(nextIndex);
+
+    if (typeof clientY === "number") {
+      const localY = ((clientY - bounds.top) / bounds.height) * height;
+      const candidates = fuels.filter((fuel) => visible[fuel.key]);
+      const nearest = candidates.reduce((closest, fuel) => {
+        const distance = Math.abs(yFor(filtered[nextIndex][fuel.key]) - localY);
+        return distance < closest.distance ? { fuel, distance } : closest;
+      }, {
+        fuel: candidates[0] ?? fuels[1],
+        distance: Number.POSITIVE_INFINITY,
+      });
+      setActiveFuel(nearest.fuel.key);
+    }
+
+    setIsInspecting(true);
   };
 
   const toggleFuel = (key: FuelKey) => {
@@ -524,7 +544,10 @@ export default function Home() {
                 <button
                   key={item.value}
                   className={range === item.value ? "active" : ""}
-                  onClick={() => setRange(item.value)}
+                  onClick={() => {
+                    setRange(item.value);
+                    setIsInspecting(false);
+                  }}
                   aria-pressed={range === item.value}
                 >
                   {isArabic ? item.labelAr : item.label}
@@ -534,19 +557,28 @@ export default function Home() {
           </div>
 
           <div className="chart-plot">
-            <div className="reading-panel" aria-live="polite">
+            <div
+              className={`point-tooltip ${
+                isInspecting ? "is-visible" : ""
+              } ${tooltipFlips ? "flip" : ""}`}
+              style={
+                {
+                  "--tooltip-x": `${(activeX / width) * 100}%`,
+                  "--tooltip-y": `${(activeY / height) * 100}%`,
+                  "--fuel-color": activeFuelMeta.color,
+                } as React.CSSProperties
+              }
+              aria-live="polite"
+            >
               <p>{monthLabel(active.date, language)}</p>
               <div>
-                {fuels.map((fuel) => (
-                  <span
-                    key={fuel.key}
-                    className={!visible[fuel.key] ? "muted" : ""}
-                  >
-                    <i style={{ background: fuel.color }} />
-                    <em>{fuel.number}</em>{" "}
-                    <b>{active[fuel.key].toFixed(2)}</b>
-                  </span>
-                ))}
+                <i aria-hidden="true" />
+                <span>
+                  {isArabic ? activeFuelMeta.nameAr : activeFuelMeta.name}{" "}
+                  {activeFuelMeta.number}
+                </span>
+                <strong>{active[activeFuel].toFixed(2)}</strong>
+                <small>{copy.perLitre}</small>
               </div>
             </div>
 
@@ -559,21 +591,27 @@ export default function Home() {
               tabIndex={0}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                moveActiveFromPointer(event.clientX);
+                moveActiveFromPointer(event.clientX, event.clientY);
               }}
               onPointerMove={(event) => {
-                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                  moveActiveFromPointer(event.clientX);
+                if (
+                  event.pointerType === "mouse" ||
+                  event.currentTarget.hasPointerCapture(event.pointerId)
+                ) {
+                  moveActiveFromPointer(event.clientX, event.clientY);
                 }
               }}
               onPointerUp={(event) => {
-                event.currentTarget.releasePointerCapture(event.pointerId);
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }
               }}
               onKeyDown={(event) => {
                 if (event.key === "ArrowLeft") {
                   event.preventDefault();
                   const step = event.shiftKey ? 12 : 1;
                   setActiveIndex((index) => Math.max(0, index - step));
+                  setIsInspecting(true);
                 }
                 if (event.key === "ArrowRight") {
                   event.preventDefault();
@@ -581,10 +619,16 @@ export default function Home() {
                   setActiveIndex((index) =>
                     Math.min(filtered.length - 1, index + step),
                   );
+                  setIsInspecting(true);
                 }
-                if (event.key === "Home") setActiveIndex(0);
-                if (event.key === "End")
+                if (event.key === "Home") {
+                  setActiveIndex(0);
+                  setIsInspecting(true);
+                }
+                if (event.key === "End") {
                   setActiveIndex(filtered.length - 1);
+                  setIsInspecting(true);
+                }
               }}
             >
               <g className="grid">
@@ -640,7 +684,15 @@ export default function Home() {
                       key={fuel.key}
                       className={
                         visible[fuel.key]
-                          ? "series"
+                          ? `series ${
+                              isInspecting && activeFuel === fuel.key
+                                ? "series-selected"
+                                : ""
+                            } ${
+                              isInspecting && activeFuel !== fuel.key
+                                ? "series-dimmed"
+                                : ""
+                            }`
                           : "series series-hidden"
                       }
                       d={buildSmoothPath(points)}
@@ -650,31 +702,29 @@ export default function Home() {
                 })}
               </g>
 
-              <g className="active-guide">
+              <g
+                className={`active-guide ${
+                  isInspecting ? "is-visible" : ""
+                }`}
+              >
                 <line
                   x1={activeX}
                   x2={activeX}
                   y1={inset.top}
                   y2={height - inset.bottom}
                 />
-                {fuels.map((fuel) =>
-                  visible[fuel.key] ? (
-                    <g key={fuel.key}>
-                      <circle
-                        className="point-halo"
-                        cx={activeX}
-                        cy={yFor(active[fuel.key])}
-                        r={7}
-                      />
-                      <circle
-                        cx={activeX}
-                        cy={yFor(active[fuel.key])}
-                        r={3.5}
-                        fill={fuel.color}
-                      />
-                    </g>
-                  ) : null,
-                )}
+                <circle
+                  className="point-halo"
+                  cx={activeX}
+                  cy={activeY}
+                  r={8}
+                />
+                <circle
+                  cx={activeX}
+                  cy={activeY}
+                  r={4.25}
+                  fill={activeFuelMeta.color}
+                />
               </g>
             </svg>
           </div>
