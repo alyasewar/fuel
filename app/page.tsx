@@ -345,13 +345,13 @@ function FuelTrackerLogo({ compact = false }: { compact?: boolean }) {
 function TrackerView({ language }: { language: Language }) {
   const [vehicleKey, setVehicleKey] = useState<VehicleKey>("ls430");
   const [fuelKey, setFuelKey] = useState<FuelKey>("p98");
-  const [tankLitres, setTankLitres] = useState(84);
   const [targetCost, setTargetCost] = useState(165);
   const [saved, setSaved] = useState(false);
   const isArabic = language === "ar";
   const latest = prices.at(-1)!;
   const previous = prices.at(-2)!;
   const vehicle = vehicles.find((item) => item.key === vehicleKey)!;
+  const tankLitres = vehicle.tankLitres;
   const fuel = fuels.find((item) => item.key === fuelKey)!;
   const currentCost = latest[fuelKey] * tankLitres;
   const previousCost = previous[fuelKey] * tankLitres;
@@ -376,7 +376,6 @@ function TrackerView({ language }: { language: Language }) {
       const value = JSON.parse(stored) as {
         vehicleKey?: VehicleKey;
         fuelKey?: FuelKey;
-        tankLitres?: number;
         targetCost?: number;
       };
       const frame = window.requestAnimationFrame(() => {
@@ -388,9 +387,6 @@ function TrackerView({ language }: { language: Language }) {
         }
         if (value.fuelKey && fuels.some((item) => item.key === value.fuelKey)) {
           setFuelKey(value.fuelKey);
-        }
-        if (typeof value.tankLitres === "number") {
-          setTankLitres(value.tankLitres);
         }
         if (typeof value.targetCost === "number") {
           setTargetCost(value.targetCost);
@@ -405,7 +401,7 @@ function TrackerView({ language }: { language: Language }) {
   const saveTracker = () => {
     window.localStorage.setItem(
       "uae-fuel-tracker",
-      JSON.stringify({ vehicleKey, fuelKey, tankLitres, targetCost }),
+      JSON.stringify({ vehicleKey, fuelKey, targetCost }),
     );
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1800);
@@ -413,7 +409,6 @@ function TrackerView({ language }: { language: Language }) {
 
   const chooseVehicle = (nextVehicle: (typeof vehicles)[number]) => {
     setVehicleKey(nextVehicle.key);
-    setTankLitres(nextVehicle.tankLitres);
     setFuelKey(nextVehicle.fuelKey);
     setSaved(false);
   };
@@ -423,13 +418,13 @@ function TrackerView({ language }: { language: Language }) {
         kicker: "٠٢ / حاسبة التعبئة الشخصية",
         title: "اعرف التكلفة قبل المضخة.",
         intro:
-          "اختر الوقود وحجم الخزان مرة واحدة. يحوّل المتتبع كل تحديث شهري إلى قرار شخصي.",
+          "اختر سيارتك والوقود المناسب. يحوّل المتتبع سعة المصنع وكل تحديث شهري إلى قرار شخصي.",
         live: "إشارة السعر مباشرة",
         vehicle: "اختر سيارتك",
         factoryTank: "سعة المصنع",
         preferred: "الوقود المقترح",
         grade: "نوع الوقود",
-        tank: "حجم الخزان",
+        tank: "سعة الخزان",
         target: "الهدف",
         current: "تكلفة الخزان الآن",
         fullTank: "خزان ممتلئ اليوم",
@@ -451,13 +446,13 @@ function TrackerView({ language }: { language: Language }) {
         kicker: "02 / Personal fill-up calculator",
         title: "Know the cost before the pump.",
         intro:
-          "Set your fuel and tank once. The tracker turns every UAE price update into a personal decision.",
+          "Choose your car and preferred grade. The tracker uses its factory capacity to turn every UAE price update into a personal decision.",
         live: "Price signal is live",
         vehicle: "Choose your car",
         factoryTank: "Factory tank",
         preferred: "Suggested grade",
         grade: "Fuel grade",
-        tank: "Tank size",
+        tank: "Tank capacity",
         target: "Target",
         current: "Current full tank",
         fullTank: "A full tank today",
@@ -570,21 +565,13 @@ function TrackerView({ language }: { language: Language }) {
           </div>
         </div>
 
-        <label className="tank-control">
+        <div className="tank-control" aria-label={`${trackerCopy.tank}: ${tankLitres} L`}>
           <span>{trackerCopy.tank}</span>
           <div>
             <strong>{tankLitres} L</strong>
-            <small>{isArabic ? "اسحب" : "DRAG"} ↔</small>
+            <small>{trackerCopy.factoryTank}</small>
           </div>
-          <input
-            type="range"
-            min="30"
-            max="160"
-            step="1"
-            value={tankLitres}
-            onChange={(event) => setTankLitres(Number(event.target.value))}
-          />
-        </label>
+        </div>
 
         <label className="target-control">
           <span>{trackerCopy.target}</span>
