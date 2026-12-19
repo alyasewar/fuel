@@ -148,6 +148,11 @@ const prices: PricePoint[] = [
   { date: "2026-05", p91: 3.48, p95: 3.55, p98: 3.66 },
   { date: "2026-06", p91: 3.76, p95: 3.83, p98: 3.95 },
   { date: "2026-07", p91: 3.21, p95: 3.29, p98: 3.4 },
+  { date: "2026-08", p91: 3.41, p95: 3.49, p98: 3.6 },
+  { date: "2026-09", p91: 3.61, p95: 3.69, p98: 3.8 },
+  { date: "2026-10", p91: 4.21, p95: 4.28, p98: 4.4 },
+  { date: "2026-11", p91: 3.97, p95: 4.04, p98: 4.16 },
+  { date: "2026-12", p91: 3.09, p95: 3.16, p98: 3.28 },
 ];
 
 const fuels: {
@@ -240,6 +245,17 @@ const rangeLabels: { value: RangeKey; label: string; labelAr: string }[] = [
 
 function parseMonth(value: string) {
   return new Date(`${value}-01T00:00:00Z`);
+}
+
+/** New prices start on the 1st, so the next check follows the last month we have. */
+function nextCheck(language: Language) {
+  const [year, month] = prices[prices.length - 1].date.split("-").map(Number);
+  return new Intl.DateTimeFormat(language === "ar" ? "ar-AE-u-nu-arab" : "en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month, 1)));
 }
 
 function monthLabel(value: string, language: Language) {
@@ -440,7 +456,7 @@ function TrackerView({ language }: { language: Language }) {
         soonNote: "السعر يرتفع؛ التعبئة المبكرة قد تكون أوفر.",
         save: "احفظ المتتبع",
         saved: "تم الحفظ",
-        next: "التحديث القادم / ٠١ أغسطس ٢٠٢٦",
+        next: `التحديث القادم / ${nextCheck(language)}`,
       }
     : {
         kicker: "02 / Personal fill-up calculator",
@@ -468,7 +484,7 @@ function TrackerView({ language }: { language: Language }) {
         soonNote: "Prices are moving up; filling earlier may cost less.",
         save: "Save tracker",
         saved: "Tracker saved",
-        next: "Next check / 01 Aug 2026",
+        next: `Next check / ${nextCheck(language)}`,
       };
 
   const recommendation =
