@@ -11,7 +11,7 @@
 - **Price atlas.** E-Plus 91, Special 95 and Super 98 on one chart. Choose the range, switch grades on and off, and download the history as CSV.
 - **Tank tracker.** Pick a car and a grade. It works out a full tank at the latest price, compares it with last month, and tells you whether you're under the target you set. Your choices are remembered in the browser.
 
-The prices are stored in `app/page.tsx` and run to **July 2026**. To add a month, append a line to `prices`. They follow the announcements of the UAE Fuel Price Committee; this isn't an official source.
+The prices are stored in `app/page.tsx` and run to **December 2026**. To add a month, append a line to `prices`. They follow the announcements of the UAE Fuel Price Committee; this isn't an official source.
 
 ## Run it
 
