@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PRICES, road, years } from "../app/prices.ts";
+import { OIL, PRICES, change, follow, held } from "../app/prices.ts";
 
 const templateRoot = new URL("../", import.meta.url);
 
@@ -25,14 +25,14 @@ async function render() {
   );
 }
 
-test("server-renders the page with the latest tank", async () => {
+test("server-renders the page with the latest prices", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
   assert.match(html, /<title>Fuel[^<]*<\/title>/i);
-  assert.match(html, /275\.52/);
-  assert.match(html, /What each year cost/);
+  for (const price of ["3.09", "3.16", "3.28"]) assert.ok(html.includes(price), price);
+  assert.match(html, /88 fils less than November/);
 });
 
 test("no month is missing and the grades keep their order", () => {
@@ -44,15 +44,24 @@ test("no month is missing and the grades keep their order", () => {
   });
 });
 
-test("a year is the sum of its months, and the first year is partial", () => {
-  const list = years("p98", 84, 4), last = list.at(-1), first = list[0];
-  assert.equal(first.months, 12 - Number(PRICES[0].date.slice(5)) + 1);
-  const sum = PRICES.filter((p) => p.date.startsWith(last.year)).reduce((s, p) => s + p.p98 * 84 * 4, 0);
-  assert.ok(Math.abs(last.cost - sum) < 1e-6);
+test("there is one month of oil for every month of petrol", () => {
+  assert.equal(OIL.length, PRICES.length);
+  assert.ok(OIL.every((v) => v > 10 && v < 150));
 });
 
-test("the road stays between the prices around the wheel", () => {
-  const h = [1, 2, 5, 3, 3];
-  for (let at = 0; at <= 4; at += 0.1) assert.ok(road(h, at) >= 1 && road(h, at) <= 5);
-  assert.equal(road([2, 2, 2], 1.4), 2);
+test("the months the page calls lowest, highest, biggest rise and biggest fall are those", () => {
+  const at = (date) => PRICES.findIndex((p) => p.date === date), all = PRICES.map((_, i) => i);
+  for (const g of ["p91", "p95", "p98"]) {
+    const v = PRICES.map((p) => p[g]), c = all.map((i) => change(i, g));
+    assert.equal(v[at("2016-03")], Math.min(...v)); assert.equal(v[at("2022-07")], Math.max(...v));
+    assert.equal(c[at("2026-04")], Math.max(...c)); assert.equal(c[at("2026-12")], Math.min(...c));
+  }
+  const months = PRICES.filter((p) => held(p.date));
+  assert.equal(months.length, 11); assert.equal(new Set(months.map((p) => p.p95)).size, 1);
+});
+
+test("the straight line is the best one, and petrol stays close to it", () => {
+  const { slope, start, r } = follow("p95"), miss = (a, b) => PRICES.reduce((s, p, i) => (held(p.date) ? s : s + (p.p95 - a - b * OIL[i]) ** 2), 0);
+  for (const [a, b] of [[0.01, 0], [-0.01, 0], [0, 0.001], [0, -0.001]]) assert.ok(miss(start, slope) < miss(start + a, slope + b));
+  assert.ok(r > 0.9 && r < 1);
 });

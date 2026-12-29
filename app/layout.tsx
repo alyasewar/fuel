@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import "@fontsource/barlow/500.css";
 import "@fontsource/barlow/600.css";
+import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
-import "@fontsource/barlow-condensed/800.css";
 import "@fontsource-variable/cairo";
 import "./globals.css";
 
@@ -17,9 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
     requestHeaders.get("x-forwarded-proto") ||
     (host.startsWith("localhost") ? "http" : "https");
   const origin = `${protocol}://${host}`;
-  const title = "Fuel: what a tank costs in the UAE";
+  const title = "Fuel: petrol prices in the UAE since 2015";
   const description =
-    "Every UAE petrol price since 2015 as a road. Drag your car along it to see what a full tank cost.";
+    "This month's petrol prices in the UAE, every month since 2015, and how closely they follow oil.";
 
   return {
     title,
@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: `${origin}/og.png`,
           width: 1200,
           height: 675,
-          alt: "A silver car on a road made of monthly petrol prices, with the cost of a full tank",
+          alt: "This month's three petrol prices in the UAE, above a chart of every month since 2015",
         },
       ],
     },
