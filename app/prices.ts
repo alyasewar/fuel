@@ -148,15 +148,48 @@ export const GRADES: { key: Grade; number: string; name: { en: string; ar: strin
   { key: "p98", number: "98", name: { en: "Super", ar: "سوبر" } },
 ];
 
-/** How high the road is at a wheel: a little smoothed, so the car rolls over a month and does not fall off it. */
-export function road(heights: number[], at: number): number {
-  let sum = 0, all = 0;
-  for (let i = Math.max(0, Math.floor(at) - 2); i <= Math.min(heights.length - 1, Math.ceil(at) + 2); i++) { const w = Math.exp(-((i - at) ** 2) / 1.1); sum += w * heights[i]; all += w; }
-  return all ? sum / all : heights[at < 0 ? 0 : heights.length - 1];
+/**
+ * Brent crude, the average of each month in US dollars a barrel, from July 2015: one month before the first petrol price.
+ * Source: U.S. Energy Information Administration, series MCOILBRENTEU, retrieved from FRED on 30 December 2026.
+ * To add a month of petrol, add the oil price of the month before it here.
+ */
+export const OIL = [
+  56.56, 46.52, 47.62, 48.43, 44.27, 38.01,
+  30.70, 32.18, 38.21, 41.58, 46.74, 48.25,
+  44.95, 45.84, 46.57, 49.52, 44.73, 53.31,
+  54.58, 54.87, 51.59, 52.31, 50.33, 46.37,
+  48.48, 51.70, 56.15, 57.51, 62.71, 64.37,
+  69.08, 65.32, 66.02, 72.11, 76.98, 74.41,
+  74.25, 72.53, 78.89, 81.03, 64.75, 57.36,
+  59.41, 63.96, 66.14, 71.23, 71.32, 64.22,
+  63.92, 59.04, 62.83, 59.71, 63.21, 67.31,
+  63.65, 55.66, 32.01, 18.38, 29.38, 40.27,
+  43.24, 44.74, 40.91, 40.19, 42.69, 49.99,
+  54.77, 62.28, 65.41, 64.81, 68.53, 73.16,
+  75.17, 70.75, 74.49, 83.54, 81.05, 74.17,
+  86.51, 97.13, 117.25, 104.58, 113.34, 122.71,
+  111.93, 100.45, 89.76, 93.33, 91.42, 80.92,
+  82.50, 82.59, 78.43, 84.64, 75.47, 74.84,
+  80.11, 86.15, 93.72, 90.60, 82.94, 77.63,
+  80.12, 83.48, 85.41, 89.94, 81.75, 82.25,
+  85.15, 80.36, 74.02, 75.63, 74.35, 73.86,
+  79.27, 75.44, 72.73, 68.13, 64.45, 71.44,
+  71.04, 67.87, 67.99, 64.54, 63.80, 62.54,
+  66.60, 70.89, 103.13, 117.29, 107.14, 85.40,
+  83.76, 91.08, 114.16, 123.93, 95.66,
+];
+
+/** Petrol was held at one price in these months, so they say nothing about oil. */
+export const held = (date: string) => date >= "2020-04" && date <= "2021-02";
+
+/** A straight line through petrol against the oil of the month before (least squares), and how close the points are to it. */
+export function follow(grade: Grade): { slope: number; start: number; r: number } {
+  const at = PRICES.map((_, i) => i).filter((i) => !held(PRICES[i].date)), x = at.map((i) => OIL[i]), y = at.map((i) => PRICES[i][grade]);
+  const mean = (l: number[]) => l.reduce((s, v) => s + v, 0) / l.length, mx = mean(x), my = mean(y);
+  let xy = 0, xx = 0, yy = 0;
+  x.forEach((v, i) => { xy += (v - mx) * (y[i] - my); xx += (v - mx) ** 2; yy += (y[i] - my) ** 2; });
+  return { slope: xy / xx, start: my - (xy / xx) * mx, r: xy / Math.sqrt(xx * yy) };
 }
 
-/** What a year cost: the same fill-ups every month, each at the price of that month. */
-export function years(grade: Grade, litres: number, fills: number): { year: string; months: number; cost: number; low: number; high: number }[] {
-  const by = new Map<string, number[]>(); for (const m of PRICES) { const y = m.date.slice(0, 4); by.set(y, [...(by.get(y) ?? []), m[grade]]); }
-  return [...by].map(([year, l]) => ({ year, months: l.length, cost: l.reduce((s, p) => s + p * litres * fills, 0), low: Math.min(...l), high: Math.max(...l) }));
-}
+/** The change from the month before, in fils. */
+export const change = (at: number, grade: Grade) => (at ? Math.round((PRICES[at][grade] - PRICES[at - 1][grade]) * 100) : 0);
